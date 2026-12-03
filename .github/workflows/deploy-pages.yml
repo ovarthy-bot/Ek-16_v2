@@ -35,6 +35,30 @@ jobs:
       - name: Expo web çıktısını oluştur
         run: npm run predeploy
 
+      - name: Navigasyon şifre korumasını (gate.js) enjekte et
+        run: |
+          mkdir -p dist/js
+          cp js/gate.js dist/js/gate.js
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            function walk(dir) {
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) walk(full);
+                else if (entry.name.endsWith(".html")) {
+                  let html = fs.readFileSync(full, "utf8");
+                  if (!html.includes("js/gate.js")) {
+                    const rel = path.relative(path.dirname(full), path.join("dist", "js", "gate.js")).replace(/\\/g, "/");
+                    html = html.replace(/<head([^>]*)>/i, "<head$1>\n    <script src=\"" + rel + "\"></script>");
+                    fs.writeFileSync(full, html);
+                  }
+                }
+              }
+            }
+            walk("dist");
+          '
+
       - name: GitHub Pages'i yapılandır
         uses: actions/configure-pages@v5
 
